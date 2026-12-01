@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Foto yüklə, link götür</title>
+<meta name="robots" content="noindex">
+<style>
+  :root {
+    --bg: #EDF1F4;
+    --surface: #FFFFFF;
+    --ink: #101820;
+    --muted: #5B6B7A;
+    --line: #CBD5DC;
+    --accent: #D7263D;
+    --accent-soft: #FBE9EB;
+    --ok: #16794F;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.5 system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  [hidden] { display: none !important; }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 20px 72px; }
+  header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 28px; }
+  h1 { margin: 0 0 4px; font-size: 1.9rem; line-height: 1.15; letter-spacing: -0.01em; }
+  h2 { margin: 40px 0 14px; font-size: 1.15rem; }
+  .sub { margin: 0; color: var(--muted); }
+
+  button, select, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+  .btn {
+    border: 1.5px solid var(--ink);
+    background: var(--surface);
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-weight: 600;
+    min-height: 40px;
+  }
+  .btn:hover { background: var(--ink); color: #fff; }
+  .btn.primary { background: var(--ink); color: #fff; }
+  .btn.primary:hover { background: var(--accent); border-color: var(--accent); }
+  .btn.quiet { border-color: transparent; background: transparent; color: var(--muted); font-weight: 500; }
+  .btn.quiet:hover { color: var(--ink); background: transparent; text-decoration: underline; }
+  .btn.danger:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.done { background: var(--ok); border-color: var(--ok); color: #fff; }
+
+  /* Giriş */
+  .login { max-width: 360px; background: var(--surface); border: 1.5px solid var(--line); border-radius: var(--radius); padding: 22px; }
+  .login label { display: block; font-weight: 600; margin-bottom: 8px; }
+  .login input { width: 100%; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 8px; background: #fff; margin-bottom: 12px; }
+  .err { color: var(--accent); margin: 10px 0 0; min-height: 1.5em; }
+
+  /* Yükləmə sahəsi: kəsim işarələri olan "print" */
+  .drop {
+    position: relative;
+    display: block;
+    background: var(--surface);
+    border: 1.5px dashed var(--line);
+    border-radius: 4px;
+    padding: 56px 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .15s, background-color .15s;
+  }
+  .drop:hover, .drop:focus-within { border-color: var(--ink); }
+  .drop.over { border-color: var(--accent); background: var(--accent-soft); }
+  .drop input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+  .drop b { display: block; font-size: 1.35rem; margin-bottom: 6px; }
+  .drop span.hint { color: var(--muted); }
+  .crop { position: absolute; width: 18px; height: 18px; border: 0 solid var(--ink); transition: border-color .15s; }
+  .drop.over .crop { border-color: var(--accent); }
+  .crop.tl { top: -6px; left: -6px; border-top-width: 3px; border-left-width: 3px; }
+  .crop.tr { top: -6px; right: -6px; border-top-width: 3px; border-right-width: 3px; }
+  .crop.bl { bottom: -6px; left: -6px; border-bottom-width: 3px; border-left-width: 3px; }
+  .crop.br { bottom: -6px; right: -6px; border-bottom-width: 3px; border-right-width: 3px; }
+
+  .opts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 16px 0 0; color: var(--muted); }
+  .opts select { padding: 7px 10px; border: 1.5px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); }
+  .opts .spacer { flex: 1; }
+
+  /* Növbə */
+  .queue { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 10px; }
+  .row {
+    display: grid;
+    grid-template-columns: 64px 1fr auto;
+    gap: 14px;
+    align-items: center;
+    background: var(--surface);
+    border: 1.5px solid var(--line);
+    border-radius: var(--radius);
+    padding: 10px;
+  }
+  .row img { width: 64px; height: 64px; object-fit: cover; border-radius: 6px; background: var(--bg); display: block; }
+  .row .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .meta { color: var(--muted); font-size: .9rem; }
+  .row.fail { border-color: var(--accent); }
+  .row.fail .meta { color: var(--accent); }
+  .bar { height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; margin-top: 8px; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--ink); transition: width .1s linear; }
+  .link { width: 100%; margin-top: 6px; padding: 7px 10px; border: 1.5px solid var(--line); border-radius: 6px; background: var(--bg); font: .9rem ui-monospace, Consolas, monospace; }
+  .actions { display: flex; gap: 6px; }
+
+  /* Qalereya */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+  .card { background: var(--surface); border: 1.5px solid var(--line); border-radius: var(--radius); overflow: hidden; display: flex; flex-direction: column; }
+  .card img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; background: var(--bg); }
+  .card .info { padding: 8px 10px 0; color: var(--muted); font-size: .85rem; }
+  .card .actions { padding: 8px 10px 10px; }
+  .card .actions .btn { flex: 1; padding: 6px 8px; min-height: 36px; font-size: .9rem; }
+  .empty { color: var(--muted); padding: 20px 0; }
+
+  .live { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 8px; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity .15s; max-width: calc(100vw - 32px); }
+  .live.show { opacity: 1; }
+
+  @media (max-width: 560px) {
+    h1 { font-size: 1.5rem; }
+    .drop { padding: 40px 16px; }
+    .row { grid-template-columns: 52px 1fr; }
+    .row img { width: 52px; height: 52px; }
+    .row .actions { grid-column: 1 / -1; }
+    .row .actions .btn { flex: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Foto yüklə, link götür</h1>
+      <p class="sub">Fotolar öz serverində saxlanır. Hər foto üçün ayrıca ictimai link yaranır.</p>
+    </div>
+    <button class="btn quiet" id="logout" type="button" hidden>Çıxış</button>
+  </header>
+
+  <section id="loginBox" class="login" hidden>
+    <form id="loginForm">
+      <label for="pw">Şifrə</label>
+      <input id="pw" type="password" autocomplete="current-password" required>
+      <button class="btn primary" type="submit">Daxil ol</button>
+      <p class="err" id="loginErr" role="alert"></p>
+    </form>
+  </section>
+
+  <section id="appBox" hidden>
+    <label class="drop" id="drop">
+      <span class="crop tl"></span><span class="crop tr"></span><span class="crop bl"></span><span class="crop br"></span>
+      <input id="pick" type="file" accept="image/*" multiple>
+      <b>Fotoları bura at</b>
+      <span class="hint">və ya seçmək üçün klik et. Ctrl+V ilə də yapışdıra bilərsən.</span>
+    </label>
+
+    <div class="opts">
+      <label for="size">Yükləməzdən əvvəl kiçilt:</label>
+      <select id="size">
+        <option value="1600" selected>1600 px (tövsiyə olunur)</option>
+        <option value="1280">1280 px</option>
+        <option value="1920">1920 px</option>
+        <option value="2560">2560 px</option>
+        <option value="0">Orijinal ölçüdə saxla</option>
+      </select>
+      <span class="spacer"></span>
+      <button class="btn" id="copyAll" type="button" hidden>Bütün linkləri kopyala</button>
+      <button class="btn quiet" id="clearDone" type="button" hidden>Siyahını təmizlə</button>
+    </div>
+
+    <ul class="queue" id="queue"></ul>
+
+    <h2>Yüklənmiş fotolar</h2>
+    <div class="grid" id="gallery"></div>
+    <p class="empty" id="galleryEmpty" hidden>Hələ foto yoxdur.</p>
+  </section>
+</main>
+<div class="live" id="live" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (s) { return document.querySelector(s); };
+  var loginBox = $('#loginBox'), appBox = $('#appBox'), logoutBtn = $('#logout');
+  var queueEl = $('#queue'), galleryEl = $('#gallery'), galleryEmpty = $('#galleryEmpty');
+  var copyAllBtn = $('#copyAll'), clearBtn = $('#clearDone'), sizeSel = $('#size');
+  var dropEl = $('#drop'), pickEl = $('#pick'), liveEl = $('#live');
+
+  var items = [];
+  var running = 0;
+  var MAX_PARALLEL = 3;
+  var galleryTimer = null;
+
+  /* ---------- Kömək funksiyaları ---------- */
+  function say(msg) {
+    liveEl.textContent = msg;
+    liveEl.classList.add('show');
+    clearTimeout(say.t);
+    say.t = setTimeout(function () { liveEl.classList.remove('show'); }, 1800);
+  }
+
+  function fmtSize(n) {
+    if (n < 1024 * 1024) return Math.max(1, Math.round(n / 1024)) + ' KB';
+    return (n / 1024 / 1024).toFixed(1) + ' MB';
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text);
+    }
+    return new Promise(function (resolve, reject) {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      ok ? resolve() : reject(new Error('copy failed'));
+    });
+  }
+
+  function flashCopied(btn, text) {
+    copyText(text).then(function () {
+      var old = btn.textContent;
+      btn.textContent = 'Kopyalandı';
+      btn.classList.add('done');
+      setTimeout(function () { btn.textContent = old; btn.classList.remove('done'); }, 1400);
+    }, function () { say('Kopyalamaq olmadı. Linki əl ilə seç.'); });
+  }
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  /* ---------- Giriş / çıxış ---------- */
+  function showLogin() {
+    appBox.hidden = true; logoutBtn.hidden = true; loginBox.hidden = false;
+    $('#pw').focus();
+  }
+  function showApp() {
+    loginBox.hidden = true; appBox.hidden = false; logoutBtn.hidden = false;
+    loadGallery();
+  }
+
+  fetch('/api/me', { credentials: 'same-origin' })
+    .then(function (r) { return r.json(); })
+    .then(function (d) { d.authed ? showApp() : showLogin(); })
+    .catch(function () { showLogin(); });
+
+  $('#loginForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var err = $('#loginErr'); err.textContent = '';
+    fetch('/api/login', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: $('#pw').value })
+    }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+      .then(function (res) {
+        if (res.ok) { $('#pw').value = ''; showApp(); }
+        else err.textContent = res.d.error || 'Giriş alınmadı.';
+      })
+      .catch(function () { err.textContent = 'Serverə qoşulmaq olmadı.'; });
+  });
+
+  logoutBtn.addEventListener('click', function () {
+    fetch('/api/logout', { method: 'POST', credentials: 'same-origin' }).then(showLogin);
+  });
+
+  /* ---------- Fayl əlavə etmə ---------- */
+  function addFiles(list) {
+    var added = 0;
+    Array.prototype.forEach.call(list, function (f) {
+      var it = { file: f, status: 'wait', progress: 0, url: '', error: '', el: null };
+      if (!/^image\//.test(f.type)) { it.status = 'fail'; it.error = 'Bu fayl foto deyil.'; }
+      items.push(it);
+      buildRow(it);
+      added++;
+    });
+    if (added) { updateToolbar(); pump(); }
+  }
+
+  pickEl.addEventListener('change', function () { addFiles(pickEl.files); pickEl.value = ''; });
+
+  ['dragenter', 'dragover'].forEach(function (ev) {
+    dropEl.addEventListener(ev, function (e) { e.preventDefault(); dropEl.classList.add('over'); });
+  });
+  ['dragleave', 'drop'].forEach(function (ev) {
+    dropEl.addEventListener(ev, function (e) { e.preventDefault(); dropEl.classList.remove('over'); });
+  });
+  dropEl.addEventListener('drop', function (e) {
+    if (e.dataTransfer && e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
+  });
+  // Səhifənin istənilən yerinə atılan foto brauzerdə açılmasın
+  window.addEventListener('dragover', function (e) { e.preventDefault(); });
+  window.addEventListener('drop', function (e) { e.preventDefault(); });
+
+  document.addEventListener('paste', function (e) {
+    if (appBox.hidden) return;
+    var files = [];
+    var cd = e.clipboardData;
+    if (cd && cd.items) {
+      Array.prototype.forEach.call(cd.items, function (i) {
+        if (i.kind === 'file' && /^image\//.test(i.type)) { var f = i.getAsFile(); if (f) files.push(f); }
+      });
+    }
+    if (files.length) { e.preventDefault(); addFiles(files); }
+  });
+
+  /* ---------- Kiçiltmə ---------- */
+  function prepare(file) {
+    var max = parseInt(sizeSel.value, 10);
+    if (!max || file.type === 'image/gif' || !window.createImageBitmap) return Promise.resolve(file);
+    return createImageBitmap(file, { imageOrientation: 'from-image' }).then(function (bmp) {
+      var scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
+      if (scale === 1 && file.size < 2 * 1024 * 1024) { bmp.close && bmp.close(); return file; }
+      var w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale);
+      var c = document.createElement('canvas'); c.width = w; c.height = h;
+      c.getContext('2d').drawImage(bmp, 0, 0, w, h);
+      bmp.close && bmp.close();
+      var type = file.type === 'image/png' ? 'image/webp' : 'image/jpeg';
+      return new Promise(function (resolve) {
+        c.toBlob(function (blob) {
+          if (!blob || blob.size >= file.size) return resolve(file);
+          resolve(new File([blob], file.name, { type: blob.type }));
+        }, type, 0.86);
+      });
+    }).catch(function () { return file; });
+  }
+
+  /* ---------- Yükləmə növbəsi ---------- */
+  function pump() {
+    while (running < MAX_PARALLEL) {
+      var next = items.filter(function (i) { return i.status === 'wait'; })[0];
+      if (!next) break;
+      upload(next);
+    }
+  }
+
+  function upload(it) {
+    it.status = 'work'; running++; refreshRow(it);
+    prepare(it.file).then(function (blob) {
+      return new Promise(function (resolve, reject) {
+        var fd = new FormData();
+        fd.append('files', blob, blob.name || it.file.name);
+        var x = new XMLHttpRequest();
+        x.open('POST', '/api/upload');
+        x.upload.onprogress = function (e) {
+          if (e.lengthComputable) { it.progress = e.loaded / e.total; refreshRow(it); }
+        };
+        x.onload = function () {
+          var d = null; try { d = JSON.parse(x.responseText); } catch (e) {}
+          if (x.status === 401) { showLogin(); return reject(new Error('Giriş müddəti bitib. Yenidən daxil ol.')); }
+          if (x.status >= 200 && x.status < 300 && d && d.files && d.files[0]) return resolve(d.files[0]);
+          reject(new Error((d && d.error) || 'Yükləmə alınmadı.'));
+        };
+        x.onerror = function () { reject(new Error('Serverə qoşulmaq olmadı.')); };
+        x.send(fd);
+      });
+    }).then(function (f) {
+      it.status = 'done'; it.url = f.url; it.progress = 1;
+    }).catch(function (e) {
+      it.status = 'fail'; it.error = e.message;
+    }).then(function () {
+      running--; refreshRow(it); updateToolbar(); pump();
+      if (!items.some(function (i) { return i.status === 'wait' || i.status === 'work'; })) scheduleGallery();
+    });
+  }
+
+  /* ---------- Növbə sətirləri ---------- */
+  function buildRow(it) {
+    var li = el('li', 'row');
+    var img = el('img'); img.alt = '';
+    it.preview = URL.createObjectURL(it.file);
+    img.src = it.preview;
+    var mid = el('div');
+    var name = el('div', 'name', it.file.name || 'foto');
+    var meta = el('div', 'meta');
+    var bar = el('div', 'bar'); bar.appendChild(el('i'));
+    var link = el('input', 'link'); link.readOnly = true; link.hidden = true;
+    link.addEventListener('focus', function () { link.select(); });
+    mid.appendChild(name); mid.appendChild(meta); mid.appendChild(bar); mid.appendChild(link);
+    var act = el('div', 'actions');
+    var copy = el('button', 'btn', 'Kopyala'); copy.type = 'button'; copy.hidden = true;
+    copy.addEventListener('click', function () { flashCopied(copy, it.url); });
+    var rm = el('button', 'btn quiet', 'Sil'); rm.type = 'button'; rm.setAttribute('aria-label', 'Siyahıdan çıxar');
+    rm.addEventListener('click', function () {
+      if (it.status === 'work') return;
+      items = items.filter(function (x) { return x !== it; });
+      URL.revokeObjectURL(it.preview); li.remove(); updateToolbar();
+    });
+    act.appendChild(copy); act.appendChild(rm);
+    li.appendChild(img); li.appendChild(mid); li.appendChild(act);
+    it.el = { li: li, meta: meta, bar: bar, fill: bar.firstChild, link: link, copy: copy, rm: rm };
+    queueEl.insertBefore(li, queueEl.firstChild);
+    refreshRow(it);
+  }
+
+  function refreshRow(it) {
+    var e = it.el;
+    e.li.classList.toggle('fail', it.status === 'fail');
+    e.rm.hidden = it.status === 'work';
+    if (it.status === 'wait') { e.meta.textContent = 'Növbədə'; e.bar.hidden = false; e.fill.style.width = '0'; }
+    else if (it.status === 'work') {
+      e.meta.textContent = 'Yüklənir ' + Math.round(it.progress * 100) + '%';
+      e.fill.style.width = Math.round(it.progress * 100) + '%';
+    } else if (it.status === 'done') {
+      e.meta.textContent = 'Hazırdır'; e.bar.hidden = true;
+      e.link.hidden = false; e.link.value = it.url; e.copy.hidden = false;
+    } else {
+      e.meta.textContent = it.error; e.bar.hidden = true;
+    }
+  }
+
+  function updateToolbar() {
+    var done = items.filter(function (i) { return i.status === 'done'; }).length;
+    copyAllBtn.hidden = done < 2;
+    clearBtn.hidden = !items.some(function (i) { return i.status === 'done' || i.status === 'fail'; });
+  }
+
+  copyAllBtn.addEventListener('click', function () {
+    var urls = items.filter(function (i) { return i.status === 'done'; }).reverse().map(function (i) { return i.url; });
+    flashCopied(copyAllBtn, urls.join('\n'));
+  });
+
+  clearBtn.addEventListener('click', function () {
+    items = items.filter(function (i) {
+      if (i.status === 'done' || i.status === 'fail') { URL.revokeObjectURL(i.preview); i.el.li.remove(); return false; }
+      return true;
+    });
+    updateToolbar();
+  });
+
+  /* ---------- Qalereya ---------- */
+  function scheduleGallery() { clearTimeout(galleryTimer); galleryTimer = setTimeout(loadGallery, 300); }
+
+  function loadGallery() {
+    fetch('/api/files', { credentials: 'same-origin' }).then(function (r) {
+      if (r.status === 401) { showLogin(); throw new Error('auth'); }
+      return r.json();
+    }).then(function (d) {
+      galleryEl.textContent = '';
+      var files = d.files || [];
+      galleryEmpty.hidden = files.length > 0;
+      files.forEach(function (f) {
+        var card = el('div', 'card');
+        var img = el('img'); img.loading = 'lazy'; img.alt = ''; img.src = '/f/' + f.name;
+        var info = el('div', 'info', fmtSize(f.size) + ' · ' + new Date(f.time).toLocaleDateString('az'));
+        var act = el('div', 'actions');
+        var copy = el('button', 'btn', 'Kopyala'); copy.type = 'button';
+        copy.addEventListener('click', function () { flashCopied(copy, f.url); });
+        var del = el('button', 'btn danger', 'Sil'); del.type = 'button';
+        del.addEventListener('click', function () {
+          if (!window.confirm('Bu foto həmişəlik silinəcək. Linki olan yerlərdə açılmayacaq. Silək?')) return;
+          fetch('/api/files/' + encodeURIComponent(f.name), { method: 'DELETE', credentials: 'same-origin' })
+            .then(function (r) { if (!r.ok) throw new Error(); card.remove(); say('Silindi'); })
+            .catch(function () { say('Silmək olmadı.'); });
+        });
+        act.appendChild(copy); act.appendChild(del);
+        card.appendChild(img); card.appendChild(info); card.appendChild(act);
+        galleryEl.appendChild(card);
+      });
+    }).catch(function () {});
+  }
+})();
+</script>
+</body>
+</html>
